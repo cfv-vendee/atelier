@@ -353,3 +353,5 @@ html[data-plateforme="android"], html[data-plateforme="autre"] { --reseau-haut: 
 .carte.timbre-green { border-color: #A6D8B4; background: #ECF8EF; }
 .carte.timbre-orange { border-color: #F5C99A; background: var(--orange-fond); color: #6B2E00; }
 .carte.timbre-red { border-color: #F0A8A0; background: #FDECEA; color: #8C1D18; }
+.sv-apercu { max-height: 46vh; overflow: auto; border: 1px solid var(--bord); border-radius: var(--rayon); background: #fff; -webkit-overflow-scrolling: touch; }
+.sv-apercu canvas { display: block; width: 100%; height: auto; }

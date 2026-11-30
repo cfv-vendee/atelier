@@ -69,6 +69,18 @@ const COUL_ANNEXE = { evitement: '#175CD3', tiroir: '#7A3FB0' };
 const LIB_ANNEXE = { evitement: "Voie d'évitement", tiroir: 'Tiroir (voie en cul-de-sac)' };
 const COUCHES = [['fond', 'Fond de carte'], ['gares', 'Gares'], ['pn', 'Passages à niveau'], ['ouvrages', 'Ouvrages'], ['pk', 'PK'], ['annexes', 'Évitements et tiroirs'], ['pannes', 'Problèmes']];
 
+// Éléments du plan d'origine (OpenStreetMap), avec les corrections des référents voie. Les éléments retirés sont écartés.
+function elementsVoie(corrections = []) {
+  const corr = new Map(corrections.filter((c) => c.cle).map((c) => [c.cle, c]));
+  const annexes = ANNEXES.map((x) => { const cle = cleDe('annexe', x.c), c = corr.get(cle); return { ...x, cle, corr: c, genre: c?.genre || x.genre, masque: !!c?.masque }; }).filter((x) => !x.masque);
+  const ouvrages = OUVRAGES.map((o) => {
+    const cle = cleDe('ouvrage', o.c), c = corr.get(cle), defaut = o.genre === 'pont' ? (o.longueur >= 100 ? 'viaduc' : 'pont_rail') : o.genre;      // OpenStreetMap : pont porté par la ligne
+    return { ...o, cle, corr: c, genre: c?.genre || defaut, nom: c?.nom || o.nom, masque: !!c?.masque };
+  }).filter((o) => !o.masque);
+  const pns = VOIE.pn.map((q) => { const cle = 'pn:' + q.nom, c = corr.get(cle); return { ...q, cle, corr: c, type: c?.pn_type || q.type, pk: c?.pk != null ? Number(c.pk) : q.pk, deplace: c?.pk != null, masque: !!c?.masque }; }).filter((q) => !q.masque);
+  return { annexes, ouvrages, pns, ajouts: corrections.filter((c) => !c.cle) };
+}
+
 const el = (nom, attrs = {}, parent) => {
   const n = document.createElementNS(NS, nom);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
@@ -90,6 +102,7 @@ export function monterCarte(conteneur, { pannes = [], corrections = [], peutModi
         <button type="button" data-z="0" aria-label="Voir toute la ligne">⤢</button></div>
       <div class="cv-detail" hidden></div></div>
     <div class="cv-couches" role="group" aria-label="Éléments affichés">${COUCHES.map(([id, nom]) => `<button type="button" data-c="${id}" aria-pressed="${visibles[id]}">${esc(nom)}</button>`).join('')}</div>
+    <div class="cv-edition"><button type="button" class="btn neutre" data-schema>Exporter le schéma de la ligne</button></div>
     ${peutModifier ? `<div class="cv-edition"><button type="button" class="btn neutre" data-ajout>${'+'} Ajouter un ouvrage ou un PN</button>
       ${retires.length ? `<button type="button" class="btn neutre" data-retablir>Éléments retirés de la carte (${retires.length})</button>` : ''}</div>` : ''}
     <div class="cv-legende" aria-label="Légende">
@@ -103,13 +116,7 @@ export function monterCarte(conteneur, { pannes = [], corrections = [], peutModi
   let k = 0.05, tx = 0, ty = 0, kMin = 0.01, ajuste = false, selection = choisi;
   const taille = () => svg.getBoundingClientRect();
 
-  // ── Éléments du plan d'origine, avec les corrections des référents voie ──
-  const annexes = ANNEXES.map((x) => { const cle = cleDe('annexe', x.c), c = corr.get(cle); return { ...x, cle, corr: c, genre: c?.genre || x.genre, masque: !!c?.masque }; }).filter((x) => !x.masque);
-  const ouvrages = OUVRAGES.map((o) => {
-    const cle = cleDe('ouvrage', o.c), c = corr.get(cle), defaut = o.genre === 'pont' ? (o.longueur >= 100 ? 'viaduc' : 'pont_rail') : o.genre;      // OpenStreetMap : pont porté par la ligne
-    return { ...o, cle, corr: c, genre: c?.genre || defaut, nom: c?.nom || o.nom, masque: !!c?.masque };
-  }).filter((o) => !o.masque);
-  const pns = VOIE.pn.map((q) => { const cle = 'pn:' + q.nom, c = corr.get(cle); return { ...q, cle, corr: c, type: c?.pn_type || q.type, pk: c?.pk != null ? Number(c.pk) : q.pk, deplace: c?.pk != null, masque: !!c?.masque }; }).filter((q) => !q.masque);
+  const { annexes, ouvrages, pns } = elementsVoie(corrections);
 
   // ── Tracé : annexes, ouvrages, puis ligne principale « façon rail » ──
   const gAnn = el('g', {}, gLignes);
@@ -414,6 +421,10 @@ export function monterCarte(conteneur, { pannes = [], corrections = [], peutModi
     };
   }
   conteneur.querySelector('[data-ajout]')?.addEventListener('click', () => ajouterElement());
+  conteneur.querySelector('[data-schema]').addEventListener('click', async () => {
+    try { const { ouvrirExportSchema } = await import('./schema-voie.js'); ouvrirExportSchema({ corrections, pannes }); }
+    catch { toast('Export indisponible : rechargez l’application.'); }
+  });
   const libelleRetire = (c) => {
     if (c.cle.startsWith('pn:')) { const q = VOIE.pn.find((x) => 'pn:' + x.nom === c.cle); return { titre: c.cle.slice(3), detail: 'Passage à niveau' + (q ? ' · ' + formatPk(q.pk) : '') }; }
     const a = ANNEXES.find((x) => cleDe('annexe', x.c) === c.cle); if (a) return { titre: LIB_ANNEXE[a.genre], detail: `Voie annexe · environ ${Math.round(longueur(a.m))} m` };
@@ -435,4 +446,4 @@ export function monterCarte(conteneur, { pannes = [], corrections = [], peutModi
   return { ajuster, choisir, centrerSur, pointAuPk, etat: () => ({ k, tx, ty, kMin, visibles: { ...visibles }, selection }), destroy() { window.removeEventListener('pointerup', finHors); window.removeEventListener('pointercancel', finHors); } };
 }
 
-export { VOIE, pointAuPk };
+export { VOIE, pointAuPk, pkAuPoint, monde, elementsVoie, TYPES_PN, LIB_OUVRAGE, LIB_ANNEXE, longueur };
