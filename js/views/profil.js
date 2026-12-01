@@ -2,7 +2,7 @@ import { esc, icone, ROLES, feuille, toast, avatar, voirMotDePasse } from '../ui
 import { lignePanne } from './accueil.js';
 import { recadrer } from '../recadrage.js';
 import * as notifications from '../notifications.js';
-import { VERSION } from '../version.js';
+import { VERSION, NOM_APP } from '../version.js';
 
 export async function afficher(ctx) {
   const { api, moi } = ctx;
@@ -31,7 +31,7 @@ export async function afficher(ctx) {
     ${api.demo ? '' : '<button class="btn neutre" id="mdp">Changer mon mot de passe</button>'}
     <button class="btn danger" id="sortir">Se déconnecter</button>
     <div style="text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center">
-      <p style="color:var(--gris-clair);font-size:12px;margin:0">CFV Atelier · version ${VERSION}</p>
+      <p style="color:var(--gris-clair);font-size:12px;margin:0">${esc(NOM_APP)} · version ${VERSION}</p>
       <button class="lien" id="forcer-maj" style="font-size:12px">Forcer la mise à jour</button>
     </div>
   </div>`);
@@ -172,7 +172,7 @@ async function afficherNotifications(ctx, boite) {
   const ETATS = {
     actif: `<p class="notif-etat ok">${icone('check', 18)} Activées sur ce téléphone</p>`,
     inactif: `<button class="btn plein" id="activer">Activer les notifications sur ce téléphone</button>`,
-    refuse: `<p class="notif-etat">Les notifications sont bloquées pour l’appli. Autorisez-les dans les réglages du téléphone (Réglages → Notifications → CFV Atelier), puis revenez ici.</p>`,
+    refuse: `<p class="notif-etat">Les notifications sont bloquées pour l’appli. Autorisez-les dans les réglages du téléphone (Réglages → Notifications → ${esc(NOM_APP)}), puis revenez ici.</p>`,
     installer: `<p class="notif-etat">Sur iPhone, les notifications marchent seulement quand l’appli est <b>ajoutée à l’écran d’accueil</b> (iOS 16.4 ou plus) : dans Safari, <b>Partager → Sur l’écran d’accueil</b>, puis ouvrez l’appli depuis cette icône.</p>`,
     impossible: `<p class="notif-etat">Ce navigateur ne permet pas de recevoir des notifications.</p>`,
   };

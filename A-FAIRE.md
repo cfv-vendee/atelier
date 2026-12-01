@@ -49,3 +49,15 @@ Actions mises de côté le 23/11/2026, à reprendre quand ce sera possible.
 
 ## Timbre des chaudières (v1.11.0)
 - [ ] Renseigner la date de validité du timbre de chaque locomotive à vapeur : fiche de l'engin → « Modifier la fiche » (administrateur).
+
+## Changement de nom de l'application (quand le bureau aura choisi)
+
+L'appli n'est pas encore utilisée dans l'association (aucune étiquette QR imprimée, 3 téléphones seulement) : on peut tout renommer, adresse comprise.
+
+1. `js/version.js` : changer `NOM_APP` (repris partout dans l'appli : connexion, accueil, profil, rapports PDF et tableur, étiquettes QR, schéma de la ligne).
+2. `index.html` (`<title>` et `apple-mobile-web-app-title`), `manifest.webmanifest` (`name`, `short_name`), `sw.js` (page hors connexion et titre des notifications), `README.md`.
+3. `supabase/functions/notifier/index.ts` : titre de la notification d'essai (et adresse VAPID si l'adresse change), puis redéployer la fonction.
+4. Nouvelle icône si le logo change : `img/icone-192.png`, `icone-512.png`, `icone-512-maskable.png`, `apple-touch-icon.png`.
+5. Si l'adresse change (renommer le dépôt GitHub `cfv-vendee/atelier`) : mettre à jour l'adresse du site et les adresses de redirection dans Supabase (Authentication → URL Configuration). Les 3 téléphones devront réinstaller l'appli et réactiver les notifications.
+6. Sur iPhone, le nom sous l'icône ne se met pas à jour tout seul : supprimer l'icône et l'ajouter de nouveau à l'écran d'accueil.
+7. Régénérer les vidéos (présentation, portrait, publicités), le PowerPoint et les captures d'écran avec le nouveau nom.

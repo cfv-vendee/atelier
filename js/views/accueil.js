@@ -1,3 +1,4 @@
+import { NOM_APP } from '../version.js';
 import { esc, icone, pastille, GRAVITES, STATUTS, ROLES, quand, sujetPanne, nomEngin, peutSignaler, peutInspecter, toast, feuille } from '../ui.js';
 import { proposer as proposerNotifications } from '../notifications.js';
 import { scannerQR, idEnginDepuisQR } from '../scanner.js';
@@ -22,7 +23,7 @@ export async function afficher(ctx) {
   const el = ctx.rendre(`
   <div class="entete" style="display:flex;align-items:center;gap:12px">
     <img src="img/logo.png" alt="Logo du CFV" style="width:52px;height:52px;object-fit:contain">
-    <div style="flex:1"><h1 style="font-size:20px">CFV Atelier</h1>
+    <div style="flex:1"><h1 style="font-size:20px">${esc(NOM_APP)}</h1>
       <div class="aide" style="font-size:14px">Bonjour ${esc(moi.prenom)} · ${esc(role)}</div></div>
   </div>
   <div class="page">
@@ -72,6 +73,6 @@ export async function afficher(ctx) {
     const id = idEnginDepuisQR(texte);
     const engin = id ? await ctx.api.engin(id).catch(() => null) : null;
     if (engin) ctx.aller('engin/' + id);
-    else toast(id ? "Cette étiquette ne correspond à aucun engin du CFV (ancienne étiquette ou étiquette de démonstration ?)." : "Ce QR code n'est pas une étiquette CFV Atelier.");
+    else toast(id ? "Cette étiquette ne correspond à aucun engin du CFV (ancienne étiquette ou étiquette de démonstration ?)." : `Ce QR code n'est pas une étiquette ${NOM_APP}.`);
   };
 }

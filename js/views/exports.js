@@ -1,3 +1,4 @@
+import { NOM_APP } from '../version.js';
 // Exports : rapport PDF à imprimer ou à joindre, et tableur pour analyser les chiffres.
 import { esc, icone, GRAVITES, STATUTS, ELEMENTS, ETATS, CATEGORIES, toast } from '../ui.js';
 import { tableauPdf } from '../pdf.js';
@@ -166,7 +167,7 @@ export async function afficher(ctx) {
         titre: SUJETS[sujet].label,
         sousTitre: `Chemin de fer de la Vendée · ${d.periodeTexte} · édité le ${jour(new Date())}`,
         resume: d.resume, colonnes: d.colonnes, lignes: d.lignes, paysage: true,
-        pied: 'CFV Atelier · Chemin de fer de la Vendée',
+        pied: `${NOM_APP} · Chemin de fer de la Vendée`,
       });
       await livrer(blob, `CFV-${sujet === 'parc' ? 'parc' : 'pannes'}-${new Date().toISOString().slice(0, 10)}.pdf`);
       etat.textContent = `${d.lignes.length} ligne${d.lignes.length > 1 ? 's' : ''} dans le rapport.`;

@@ -1,3 +1,4 @@
+import { NOM_APP } from '../version.js';
 import { esc, ROLES, toast, voirMotDePasse } from '../ui.js';
 
 export async function afficher(ctx, { erreurLien } = {}) {
@@ -5,7 +6,7 @@ export async function afficher(ctx, { erreurLien } = {}) {
   if (api.demo) {
     const el = ctx.rendre(`<div class="connexion">
       <img class="logo" src="img/logo.png" alt="Logo du Chemin de fer de la Vendée">
-      <h1>CFV Atelier</h1>
+      <h1>${esc(NOM_APP)}</h1>
       <p class="sous">Pannes, réparations et entretien de la voie</p>
       <div class="demo">
         <b>Mode démonstration</b>
@@ -22,7 +23,7 @@ export async function afficher(ctx, { erreurLien } = {}) {
   }
   const el = ctx.rendre(`<form class="connexion" id="f" novalidate>
     <img class="logo" src="img/logo.png" alt="Logo du Chemin de fer de la Vendée">
-    <h1>CFV Atelier</h1>
+    <h1>${esc(NOM_APP)}</h1>
     <p class="sous">Espace réservé aux membres</p>
     ${erreurLien ? `<div class="bandeau" role="alert">Ce lien n'est plus valable. Demandez une nouvelle invitation ou utilisez « Mot de passe oublié ».</div>` : ''}
     <div class="champ"><label for="email">Adresse e-mail</label>

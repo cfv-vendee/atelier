@@ -1,3 +1,4 @@
+import { NOM_APP } from '../version.js';
 import { esc, icone, CATEGORIES, nomEngin, peutReparer } from '../ui.js';
 import { qrSvg } from '../qr.js';
 import { lienEngin } from '../scanner.js';
@@ -8,7 +9,7 @@ export const etiquette = (e) => `
   <div class="etq-carte">
     <div class="etq-qr">${qrSvg(lienEngin(e.id), { niveau: 'Q', titre: 'QR code ' + nomEngin(e) })}</div>
     <div class="etq-infos">
-      <div class="etq-tete"><img src="img/logo.png" alt="">CFV Atelier</div>
+      <div class="etq-tete"><img src="img/logo.png" alt="">${esc(NOM_APP)}</div>
       <b>${esc(e.designation)}</b>
       ${e.surnom ? `<span>« ${esc(e.surnom)} »</span>` : `<span>${esc(CATEGORIES[e.categorie].label)}</span>`}
       <small>Scannez pour voir la fiche ou signaler une panne</small>

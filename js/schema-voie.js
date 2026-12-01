@@ -1,3 +1,4 @@
+import { NOM_APP } from './version.js';
 // Schéma de la ligne « façon Wikipédia » : la voie en trait vertical, les éléments rangés par PK, exporté en image (PNG).
 // Les éléments affichés se choisissent dans la fenêtre d'export ; le choix est gardé sur l'appareil.
 import { esc, feuille, toast, GRAVITES } from './ui.js';
@@ -181,7 +182,7 @@ export function dessinerSchema(donnees, o, logo) {
   }
   ctx.fillStyle = C.clair; ctx.font = police(13, 400);
   ctx.fillText('Sources : référents voie du CFV, © contributeurs OpenStreetMap, SNCF Réseau (PK). Schéma indicatif, à vérifier sur le terrain.', 40, yb + 22);
-  ctx.fillText('Créé avec CFV Atelier', 40, yb + 44);
+  ctx.fillText('Créé avec ' + NOM_APP, 40, yb + 44);
   return cv;
 }
 

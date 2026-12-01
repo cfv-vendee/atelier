@@ -1,3 +1,4 @@
+import { NOM_APP } from '../version.js';
 import { esc, icone, ELEMENTS, GRAVITES, CATEGORIES, nomEngin, toast, champPhotos, brancherPhotos, peutSignaler, pkDansLaLigne, messagePkHorsLigne } from '../ui.js';
 import { scannerQR, idEnginDepuisQR } from '../scanner.js';
 
@@ -76,7 +77,7 @@ export async function afficher(ctx) {
     if (!texte) return;
     const id = idEnginDepuisQR(texte);
     if (id && engins.some((e) => e.id === id)) { f.engin.value = id; toast('Engin reconnu : ' + nomEngin(engins.find((e) => e.id === id))); }
-    else toast(id ? "Cette étiquette ne correspond à aucun engin du CFV (ancienne étiquette ou étiquette de démonstration ?)." : "Ce QR code n'est pas une étiquette CFV Atelier.");
+    else toast(id ? "Cette étiquette ne correspond à aucun engin du CFV (ancienne étiquette ou étiquette de démonstration ?)." : `Ce QR code n'est pas une étiquette ${NOM_APP}.`);
   };
   const info = el.querySelector('#gps-info');
   el.querySelector('#gps').onclick = () => {

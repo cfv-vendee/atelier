@@ -1,3 +1,4 @@
+import { NOM_APP } from '../version.js';
 import { etatTimbre, dateLongue, esc, icone, pastille, ETATS, CATEGORIES, GRAVITES, STATUTS, nomEngin, peutSignaler, peutReparer, feuille, toast } from '../ui.js';
 import { qrSvg } from '../qr.js';
 import { lienEngin } from '../scanner.js';
@@ -73,7 +74,7 @@ export async function afficher(ctx) {
         { titre: 'Problèmes en cours', colonnes, lignes: ouvertes.map(ligne), vide: 'Aucun problème en cours.' },
         { titre: 'Historique des réparations', colonnes, lignes: anciennes.map(ligne), vide: 'Aucune réparation enregistrée.' },
       ],
-      pied: 'CFV Atelier · Chemin de fer de la Vendée',
+      pied: `${NOM_APP} · Chemin de fer de la Vendée`,
     });
   }
 
