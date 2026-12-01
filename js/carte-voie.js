@@ -81,6 +81,7 @@ function elementsVoie(corrections = []) {
   return { annexes, ouvrages, pns, ajouts: corrections.filter((c) => !c.cle) };
 }
 
+const CLE_VUE = 'cfv-carte-vue';
 const el = (nom, attrs = {}, parent) => {
   const n = document.createElementNS(NS, nom);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
@@ -224,7 +225,23 @@ export function monterCarte(conteneur, { pannes = [], corrections = [], peutModi
     tuiles.forEach((im, cle) => { if (!cle.startsWith(z + '/')) { im.remove(); tuiles.delete(cle); } });
   }
 
+  // Position et zoom gardés sur l'appareil : on retrouve la carte comme on l'a laissée en revenant sur le plan.
+  let minuterieVue = 0;
+  function memoriserVue() {
+    clearTimeout(minuterieVue);
+    minuterieVue = setTimeout(() => {
+      const r = taille(); if (!ajuste || !r.width) return;
+      try { localStorage.setItem(CLE_VUE, JSON.stringify({ cx: (r.width / 2 - tx) / k, cy: (r.height / 2 - ty) / k, k })); } catch {}
+    }, 250);
+  }
+  function restaurerVue() {
+    let v = null; try { v = JSON.parse(localStorage.getItem(CLE_VUE) || 'null'); } catch {}
+    if (v && [v.cx, v.cy, v.k].every(Number.isFinite)) centrerSur(v.cx, v.cy, v.k);
+    const m = selection && marq.find((x) => x.id === selection);      // arrivée depuis un problème : on le montre
+    if (m) centrerSur(m.x, m.y);
+  }
   function rendre() {
+    memoriserVue();
     g.setAttribute('transform', `translate(${tx} ${ty}) scale(${k})`);
     majFond();
     const larg = taille().width, pxKm = k * 1000, pas = pxKm < 22 ? 5 : pxKm < 55 ? 2 : 1;
@@ -439,11 +456,11 @@ export function monterCarte(conteneur, { pannes = [], corrections = [], peutModi
   });
 
   new ResizeObserver(() => {
-    if (!ajuste) { if (etat?.k) { k = etat.k; tx = etat.tx; ty = etat.ty; kMin = etat.kMin; ajuste = true; rendre(); if (selection) choisir(selection); } else ajuster(); }
+    if (!ajuste) { if (etat?.k) { k = etat.k; tx = etat.tx; ty = etat.ty; kMin = etat.kMin; ajuste = true; rendre(); if (selection) choisir(selection); } else { ajuster(); restaurerVue(); } }
     else rendre();
   }).observe(svg);
   rendre();
-  return { ajuster, choisir, centrerSur, pointAuPk, etat: () => ({ k, tx, ty, kMin, visibles: { ...visibles }, selection }), destroy() { window.removeEventListener('pointerup', finHors); window.removeEventListener('pointercancel', finHors); } };
+  return { ajuster, choisir, centrerSur, pointAuPk, etat: () => ({ k, tx, ty, kMin, visibles: { ...visibles }, selection }), destroy() { clearTimeout(minuterieVue); window.removeEventListener('pointerup', finHors); window.removeEventListener('pointercancel', finHors); } };
 }
 
 export { VOIE, pointAuPk, pkAuPoint, monde, elementsVoie, TYPES_PN, LIB_OUVRAGE, LIB_ANNEXE, longueur };
