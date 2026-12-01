@@ -8,6 +8,7 @@ const LAT0 = 46.93;
 const KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 110540;
 const monde = (lng, lat) => [(lng + 1) * KX, -(lat - LAT0) * KY];          // mètres, y vers le bas (écran)
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const ecartVoie = (q, c) => { let m = Infinity; for (let i = 0; i < c.length - 1; i++) { const [ax, ay] = c[i], dx = c[i + 1][0] - ax, dy = c[i + 1][1] - ay, l2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((q[0] - ax) * dx + (q[1] - ay) * dy) / l2)); m = Math.min(m, Math.hypot(q[0] - ax - t * dx, q[1] - ay - t * dy)); } return m; };
 const longueur = (c) => c.reduce((s, p, i) => (i ? s + dist(p, c[i - 1]) : 0), 0);
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -72,7 +73,19 @@ const COUCHES = [['fond', 'Fond de carte'], ['gares', 'Gares'], ['pn', 'Passages
 // Éléments du plan d'origine (OpenStreetMap), avec les corrections des référents voie. Les éléments retirés sont écartés.
 function elementsVoie(corrections = []) {
   const corr = new Map(corrections.filter((c) => c.cle).map((c) => [c.cle, c]));
-  const annexes = ANNEXES.map((x) => { const cle = cleDe('annexe', x.c), c = corr.get(cle); return { ...x, cle, corr: c, genre: c?.genre || x.genre, masque: !!c?.masque }; }).filter((x) => !x.masque);
+  // Les voies annexes sont repérées par leur milieu. Si le plan d'origine est régénéré (v1.12.3 : classement revu), une
+  // correction faite sur l'ancienne clé est reportée sur la voie qui passe à moins de 15 m de l'ancien point : rien n'est perdu.
+  const cles = new Set(ANNEXES.map((x) => cleDe('annexe', x.c))), reportees = new Map();
+  corrections.filter((c) => c.cle?.startsWith('annexe:') && !cles.has(c.cle)).forEach((c) => {
+    const [la, lo] = c.cle.slice(7).split(',').map(Number), q = monde(lo, la);
+    let meilleur = [15, -1];
+    ANNEXES.forEach((x, i) => { const e = ecartVoie(q, x.m); if (e < meilleur[0]) meilleur = [e, i]; });
+    if (meilleur[1] >= 0 && !reportees.has(meilleur[1])) reportees.set(meilleur[1], c);
+  });
+  const annexes = ANNEXES.map((x, i) => {
+    const cle = cleDe('annexe', x.c), c = corr.get(cle) || reportees.get(i);
+    return { ...x, cle, corr: c, genre: c?.genre || x.genre, masque: !!c?.masque };
+  }).filter((x) => !x.masque);
   const ouvrages = OUVRAGES.map((o) => {
     const cle = cleDe('ouvrage', o.c), c = corr.get(cle), defaut = o.genre === 'pont' ? (o.longueur >= 100 ? 'viaduc' : 'pont_rail') : o.genre;      // OpenStreetMap : pont porté par la ligne
     return { ...o, cle, corr: c, genre: c?.genre || defaut, nom: c?.nom || o.nom, masque: !!c?.masque };

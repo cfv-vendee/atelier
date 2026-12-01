@@ -82,40 +82,108 @@ def ecart_ligne(q):
         t = max(0, min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)); best = min(best, math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy))
     return best
 
-# ── 3. Voies annexes : évitement (relie la ligne en deux endroits) ou tiroir (cul-de-sac) ──
-hors = {k for k in aretes if not (k[0] in sur_principale and k[1] in sur_principale) and
-        ecart_ligne(((noeuds[k[0]][0] + noeuds[k[1]][0]) / 2, (noeuds[k[0]][1] + noeuds[k[1]][1]) / 2)) > 6}
+# ── 3. Voies annexes : classées voie par voie d'après la topologie du réseau ──
+#   évitement = la voie rejoint la ligne aux deux bouts (directement, ou en passant par d'autres voies annexes) ;
+#   tiroir    = au moins un bout est libre (heurtoir, fin de voie) ou les deux bouts reviennent au même endroit.
+# Les étiquettes OSM « service=yard/spur » ne décident plus du classement : une voie de service qui boucle sur la ligne
+# est bien un évitement, et un faisceau de gare dont les voies finissent en heurtoir donne des tiroirs.
+cum_p = [0]
+for a, b in zip(P_set, P_set[1:]): cum_p.append(cum_p[-1] + dist(a, b))
+def abscisse_ligne(q):
+    best = (1e18, 0)
+    for i, (a, b) in enumerate(zip(P_set, P_set[1:])):
+        dx, dy = b[0] - a[0], b[1] - a[1]; l2 = dx * dx + dy * dy or 1e-9
+        t = max(0, min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)); e = math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy)
+        if e < best[0]: best = (e, cum_p[i] + t * math.sqrt(l2))
+    return best[1]
+H = {k: aretes[k] for k in aretes if not (k[0] in sur_principale and k[1] in sur_principale) and
+     ecart_ligne(((noeuds[k[0]][0] + noeuds[k[1]][0]) / 2, (noeuds[k[0]][1] + noeuds[k[1]][1]) / 2)) > 6}
+# Une voie qui démarre au milieu d'un autre rail (aiguille non reliée par un sommet commun) : on coupe ce rail au point
+# de contact pour que la voie soit bien rattachée au réseau.
+def deg_h():
+    d = {}
+    for a, b in H: d[a] = d.get(a, 0) + 1; d[b] = d.get(b, 0) + 1
+    return d
+for f, dg in list(deg_h().items()):
+    if dg != 1 or ecart_ligne(noeuds[f]) < 6: continue
+    best = (4.0, None)
+    for (a, b) in list(H):
+        if f in (a, b): continue
+        A, B = noeuds[a], noeuds[b]; dx, dy = B[0] - A[0], B[1] - A[1]; l2 = dx * dx + dy * dy or 1e-9
+        t = max(0, min(1, ((noeuds[f][0] - A[0]) * dx + (noeuds[f][1] - A[1]) * dy) / l2)); q = (A[0] + t * dx, A[1] + t * dy)
+        e = dist(noeuds[f], q)
+        if e < best[0] and 0 < t < 1: best = (e, ((a, b), q))
+    if best[1]:
+        (a, b), q = best[1]; noeuds.append(q); n = len(noeuds) - 1
+        del H[(a, b)]
+        for x, y in ((a, n), (n, b), (f, n)): H[(min(x, y), max(x, y))] = dist(noeuds[x], noeuds[y])
 adj_h = {}
-for a, b in hors: adj_h.setdefault(a, []).append(b); adj_h.setdefault(b, []).append(a)
-vus_n, annexes = set(), []
-for n0 in adj_h:
-    if n0 in vus_n: continue
-    comp, pile = set(), [n0]
+for a, b in H: adj_h.setdefault(a, []).append(b); adj_h.setdefault(b, []).append(a)
+rattache = lambda u: ecart_ligne(noeuds[u]) < 6
+# Découpage en tronçons : les chaînes de sommets de degré 2, arrêtées aux jonctions, aux bouts libres et aux points d'attache.
+points_fixes = {u for u in adj_h if len(adj_h[u]) != 2 or rattache(u)}
+reste, troncons = set(H), []
+def suivre(a, b):
+    ch = [a, b]; reste.discard((min(a, b), max(a, b)))
+    while ch[-1] not in points_fixes:
+        suite = [x for x in adj_h[ch[-1]] if (min(x, ch[-1]), max(x, ch[-1])) in reste]
+        if not suite: break
+        x = suite[0]; reste.discard((min(x, ch[-1]), max(x, ch[-1]))); ch.append(x)
+    return ch
+for u in sorted(points_fixes):
+    for v in adj_h.get(u, []):
+        if (min(u, v), max(u, v)) in reste: troncons.append(suivre(u, v))
+while reste:                                    # boucles fermées sans point fixe
+    a, b = next(iter(reste)); troncons.append(suivre(a, b))
+def long_troncon(ch): return sum(dist(noeuds[a], noeuds[b]) for a, b in zip(ch, ch[1:]))
+par_noeud = {}
+for i, ch in enumerate(troncons):
+    for u in (ch[0], ch[-1]): par_noeud.setdefault(u, []).append(i)
+def attaches_atteints(depart, exclu):           # abscisses (m) des points d'attache à la ligne accessibles sans passer par `exclu`
+    vus, pile, res = set(), [depart], set()
     while pile:
         u = pile.pop()
-        if u in comp: continue
-        comp.add(u); pile += adj_h[u]
-    vus_n |= comp
-    ar = [k for k in hors if k[0] in comp]
-    L = sum(aretes[k] for k in ar)
-    rattaches = [u for u in comp if ecart_ligne(noeuds[u]) < 6]
-    if not rattaches or L < 15: continue
-    xs = sorted(ecart_ligne(noeuds[u]) * 0 + noeuds[u][0] for u in rattaches)
-    separes = len(rattaches) >= 2 and max(dist(noeuds[a], noeuds[b]) for a in rattaches for b in rattaches) > 30
-    genre = 'evitement' if separes and not any(services.get(k) in ('spur', 'yard') for k in ar) else 'tiroir'
-    # reconstitue des polylignes en suivant les chaînes de sommets de degré 2
-    reste, polys = set(ar), []
-    deg = {u: len(adj_h[u]) for u in comp}
-    while reste:
-        k = next((x for x in reste if deg[x[0]] != 2 or deg[x[1]] != 2), next(iter(reste)))
-        a, b = (k[0], k[1]) if deg[k[0]] != 2 else (k[1], k[0])
-        ch = [a, b]; reste.discard(k)
-        while deg[ch[-1]] == 2:
-            suite = [x for x in reste if ch[-1] in x]
-            if not suite: break
-            x = suite[0]; reste.discard(x); ch.append(x[0] if x[1] == ch[-1] else x[1])
-        polys.append([unproj(noeuds[i]) for i in ch])
-    for c in polys: annexes.append({'c': c, 'genre': genre, 'L': longueur(c)})
+        if u in vus: continue
+        vus.add(u)
+        if rattache(u): res.add(abscisse_ligne(noeuds[u])); continue
+        for i in par_noeud.get(u, []):
+            if i == exclu: continue
+            ch = troncons[i]; pile.append(ch[-1] if ch[0] == u else ch[0])
+    return res
+annexes = []
+for i, ch in enumerate(troncons):
+    u, v = ch[0], ch[-1]; L = long_troncon(ch)
+    # relie-t-il bien la ligne ? (sinon : fragment d'un rail voisin sans lien avec la ligne)
+    A_u = {abscisse_ligne(noeuds[u])} if rattache(u) else attaches_atteints(u, i)
+    A_v = {abscisse_ligne(noeuds[v])} if rattache(v) else attaches_atteints(v, i)
+    libre = len(adj_h[u]) == 1 and not rattache(u) or len(adj_h[v]) == 1 and not rattache(v)
+    if not A_u and not A_v: continue
+    separes = any(abs(x - y) > 30 for x in A_u for y in A_v)
+    if L < 25 and not libre: continue           # liaison entre deux voies (traversée-jonction) : pas une voie à part entière
+    genre = 'evitement' if separes and not libre else 'tiroir'
+    annexes.append({'ch': ch, 'genre': genre})
+# Un même rail est coupé en plusieurs tronçons aux aiguilles : on recolle deux tronçons de même classement qui se
+# prolongent presque en ligne droite (moins de 30°) au même sommet, hors de la ligne.
+def direction(ch, u):                           # vecteur unitaire qui part du sommet u le long du tronçon
+    a, b = (noeuds[ch[0]], noeuds[ch[1]]) if ch[0] == u else (noeuds[ch[-1]], noeuds[ch[-2]])
+    n = dist(a, b) or 1e-9; return ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
+while True:
+    meilleur = None
+    for u in {x for an in annexes for x in (an['ch'][0], an['ch'][-1])}:
+        if rattache(u): continue
+        for i, a1 in enumerate(annexes):
+            if u not in (a1['ch'][0], a1['ch'][-1]): continue
+            for j in range(i + 1, len(annexes)):
+                a2 = annexes[j]
+                if a2['genre'] != a1['genre'] or u not in (a2['ch'][0], a2['ch'][-1]) or a1['ch'][0] == a1['ch'][-1] or a2['ch'][0] == a2['ch'][-1]: continue
+                d1, d2 = direction(a1['ch'], u), direction(a2['ch'], u); dot = d1[0] * d2[0] + d1[1] * d2[1]
+                if dot < -0.866 and (meilleur is None or dot < meilleur[0]): meilleur = (dot, i, j, u)
+    if not meilleur: break
+    _, i, j, u = meilleur; c1, c2 = annexes[i]['ch'], annexes[j]['ch']
+    if c1[-1] != u: c1 = c1[::-1]
+    if c2[0] != u: c2 = c2[::-1]
+    annexes[i] = {'ch': c1 + c2[1:], 'genre': annexes[i]['genre']}; del annexes[j]
+annexes = [{'c': [unproj(noeuds[k]) for k in an['ch']], 'genre': an['genre'], 'L': longueur([unproj(noeuds[k]) for k in an['ch']])} for an in annexes]
 
 # Les tuiles se chevauchent et la relation de route double certains rails : on retire les annexes qui en recouvrent
 # déjà une autre (plus longue) à moins de 4 m, et les fragments de moins de 20 m.
